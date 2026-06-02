@@ -1,0 +1,1107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Clock In Flow Prototype</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Roboto Font -->
+    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700;900&display=swap" rel="stylesheet">
+    
+    <style>
+        body {
+            font-family: 'Roboto', sans-serif;
+            background-color: #f1f5f9;
+            user-select: none;
+        }
+        /* Custom scrollbars */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+        
+        /* Fade transition */
+        .fade-in { animation: fadeIn 0.2s ease-out forwards; }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: scale(0.99); }
+            to { opacity: 1; transform: scale(1); }
+        }
+
+        /* Active indicator triangle for the status pills */
+        .pill-active-triangle::after {
+            content: '';
+            position: absolute;
+            bottom: -8px;
+            left: 50%;
+            transform: translateX(-50%);
+            border-width: 8px 8px 0;
+            border-style: solid;
+            border-color: #61c587 transparent transparent transparent;
+        }
+
+        /* Numpad feedback */
+        .numpad-btn:active {
+            background-color: #e2e8f0 !important;
+            transform: scale(0.96);
+        }
+        .numpad-btn {
+            transition: transform 0.1s ease, background-color 0.1s ease;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex items-center justify-center p-0 sm:p-4 bg-gray-200">
+
+    <!-- App Container (Tablet/Desktop Sized Layout) -->
+    <div class="w-full max-w-[1150px] h-[100dvh] sm:h-[720px] bg-white relative overflow-hidden sm:rounded-2xl shadow-2xl flex flex-col border border-gray-300">
+        
+        <!-- ========================================== -->
+        <!-- SCREEN 1: MAIN DASHBOARD                   -->
+        <!-- ========================================== -->
+        <div id="screen-dashboard" class="flex flex-col h-full w-full absolute inset-0 bg-[#f6f7f9] z-10">
+            <!-- Dashboard Header -->
+            <div class="flex items-center justify-between px-6 py-2 bg-white border-b border-gray-200 shrink-0">
+                <!-- Left: Logo & Org -->
+                <div class="flex items-center gap-4">
+                    <!-- Zip Clock Logo -->
+                    <div class="flex items-center gap-2">
+                        <svg class="w-10 h-10 rounded-[8px] shadow-sm" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+                            <rect width="100" height="100" fill="#205081" />
+                            <circle cx="62" cy="48" r="26" fill="none" stroke="#FFFFFF" stroke-width="8" />
+                            <path d="M 62 30 L 62 48 L 74 58" fill="none" stroke="#FFFFFF" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" />
+                            <circle cx="38" cy="40" r="18" fill="#FFFFFF" />
+                            <path d="M 10 92 L 10 80 C 10 65, 22 58, 38 58 C 54 58, 66 65, 66 80 L 66 92 Z" fill="#FFFFFF" />
+                            <polygon points="24,58 52,58 38,82" fill="#205081" />
+                            <polygon points="35,66 41,66 43,80 38,84 33,80" fill="#FFFFFF" />
+                        </svg>
+                        <div class="flex flex-col">
+                            <h1 class="text-xl font-bold text-[#1f4a76] tracking-tight flex items-baseline leading-none">
+                                ZIP<span class="text-[#00b2e3] font-normal text-lg ml-[1px]">clock®</span>
+                            </h1>
+                            <p class="text-[9px] text-gray-500 font-medium uppercase tracking-wider mt-0.5">Control it all in minutes</p>
+                        </div>
+                    </div>
+                    <!-- Org Badge -->
+                    <div class="h-8 w-[1px] bg-gray-200 mx-1"></div>
+                    <div class="flex items-center gap-2">
+                        <div class="w-8 h-8 rounded-full bg-[#569b35] text-white flex items-center justify-center font-bold text-xs shadow-sm">AO</div>
+                        <div class="flex flex-col">
+                            <span class="text-xs font-bold text-[#455565] leading-tight">Altametrics Org</span>
+                            <span class="text-[10px] text-gray-500 flex items-center gap-1"><svg class="w-2.5 h-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>Altametrics</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Center: Time & Location -->
+                <div class="flex flex-col items-center">
+                    <div class="flex items-end gap-1.5">
+                        <span id="dash-time" class="text-3xl font-bold text-[#1f4a76] leading-none">4:43</span>
+                        <div class="flex flex-col mb-0.5">
+                            <span class="text-[10px] text-[#2c537a] font-bold tracking-tight">A, America/Los Angeles</span>
+                            <span id="dash-date" class="text-[10px] text-gray-600 font-medium">Wed, Feb 28, 2024</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Right: Clock In Button & Settings -->
+                <div class="flex items-center gap-3">
+                    <button id="btn-goto-pin" class="bg-[#1f4a76] hover:bg-[#183a5e] text-white px-5 py-2 rounded-full font-bold text-sm tracking-wide shadow-sm transition-all flex items-center gap-1.5 focus:outline-none">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+                        Clock In / Out
+                    </button>
+                    <button class="bg-[#1f4a76] hover:bg-[#183a5e] text-white p-2 rounded-full shadow-sm transition-all">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Dashboard Subheader Pills -->
+            <div class="flex gap-3 px-6 pt-4 pb-2 bg-[#f6f7f9] shrink-0">
+                <div class="flex-1 relative bg-[#61c587] text-white py-2.5 rounded-full font-bold text-center text-[13px] shadow-sm pill-active-triangle">
+                    5 Employee(s) Clocked In
+                </div>
+                <div class="flex-1 bg-[#65b5ff] text-white py-2.5 rounded-full font-bold text-center text-[13px] shadow-sm">
+                    1 Employee(s) on Break
+                </div>
+                <div class="flex-1 bg-[#ff6068] text-white py-2.5 rounded-full font-bold text-center text-[13px] shadow-sm">
+                    6 Employee(s) Missing
+                </div>
+            </div>
+
+            <!-- Dashboard Table Content -->
+            <div class="flex-1 overflow-y-auto px-6 py-2">
+                <div class="border border-gray-200 bg-white rounded-lg shadow-sm">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="text-[#576878] font-bold text-[13px] border-b border-gray-200 divide-x divide-gray-200 bg-white">
+                                <th class="py-3 px-6 flex items-center justify-between w-[280px]">
+                                    Employee
+                                    <svg class="w-4 h-4 text-[#1f4a76]" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+                                </th>
+                                <th class="py-3 px-4 text-center">Start Shift</th>
+                                <th class="py-3 px-4 text-center">OT</th>
+                                <th class="py-3 px-4 text-center">Minor</th>
+                                <th class="py-3 px-4 text-center">Break</th>
+                                <th class="py-3 px-4 text-center">EOS</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-gray-200 text-[13px] font-medium text-[#4b5563]">
+                            <!-- Row 1: Charlie -->
+                            <tr class="divide-x divide-gray-200 hover:bg-gray-50/50">
+                                <td class="py-2.5 px-6 flex items-center gap-3">
+                                    <div class="w-9 h-9 rounded-full bg-[#b454eb] text-white flex items-center justify-center text-sm font-medium">C</div>
+                                    <div class="flex flex-col">
+                                        <span class="text-[#455565]">Charlie</span>
+                                        <span class="text-[11px] text-[#8e9ca8]">Sch: 4:15a-2:00p</span>
+                                    </div>
+                                </td>
+                                <td class="py-2.5 px-4"><svg viewBox="0 0 24 24" class="w-6 h-6 mx-auto text-[#ed5d65]" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><path stroke-linecap="round" d="M8 15s1.5-2 4-2 4 2 4 2"/><circle cx="9" cy="10" r="1" fill="currentColor" stroke="none"/><circle cx="15" cy="10" r="1" fill="currentColor" stroke="none"/></svg></td>
+                                <td class="py-2.5 px-4"><svg viewBox="0 0 24 24" class="w-6 h-6 mx-auto text-[#56c282]" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><path stroke-linecap="round" d="M8 14s1.5 2 4 2 4-2 4-2"/><circle cx="9" cy="9" r="1" fill="currentColor" stroke="none"/><circle cx="15" cy="9" r="1" fill="currentColor" stroke="none"/></svg></td>
+                                <td class="py-2.5 px-4"><svg viewBox="0 0 24 24" class="w-6 h-6 mx-auto text-[#d4dbdf]" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"/></svg></td>
+                                <td class="py-2.5 px-4"><svg viewBox="0 0 24 24" class="w-6 h-6 mx-auto text-[#f6b265]" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><line x1="8" y1="14" x2="16" y2="14" stroke-linecap="round"/><circle cx="9" cy="9" r="1" fill="currentColor" stroke="none"/><circle cx="15" cy="9" r="1" fill="currentColor" stroke="none"/></svg></td>
+                                <td class="py-2.5 px-4"><svg viewBox="0 0 24 24" class="w-6 h-6 mx-auto text-[#d4dbdf]" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"/></svg></td>
+                            </tr>
+                            <!-- Row 2: Maccurry -->
+                            <tr class="divide-x divide-gray-200 hover:bg-gray-50/50">
+                                <td class="py-2.5 px-6 flex items-center gap-3">
+                                    <div class="w-9 h-9 rounded-full bg-[#99aab5] text-white flex items-center justify-center text-sm font-medium">M</div>
+                                    <div class="flex flex-col">
+                                        <span class="text-[#455565]">Maccurry</span>
+                                        <span class="text-[11px] text-[#8e9ca8]">Sch: 4:15a-7:00a</span>
+                                    </div>
+                                </td>
+                                <td class="py-2.5 px-4"><svg viewBox="0 0 24 24" class="w-6 h-6 mx-auto text-[#ed5d65]" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><path stroke-linecap="round" d="M8 15s1.5-2 4-2 4 2 4 2"/><circle cx="9" cy="10" r="1" fill="currentColor" stroke="none"/><circle cx="15" cy="10" r="1" fill="currentColor" stroke="none"/></svg></td>
+                                <td class="py-2.5 px-4"><svg viewBox="0 0 24 24" class="w-6 h-6 mx-auto text-[#f6b265]" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><line x1="8" y1="14" x2="16" y2="14" stroke-linecap="round"/><circle cx="9" cy="9" r="1" fill="currentColor" stroke="none"/><circle cx="15" cy="9" r="1" fill="currentColor" stroke="none"/></svg></td>
+                                <td class="py-2.5 px-4"><svg viewBox="0 0 24 24" class="w-6 h-6 mx-auto text-[#d4dbdf]" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"/></svg></td>
+                                <td class="py-2.5 px-4"><svg viewBox="0 0 24 24" class="w-6 h-6 mx-auto text-[#ed5d65]" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><path stroke-linecap="round" d="M8 15s1.5-2 4-2 4 2 4 2"/><circle cx="9" cy="10" r="1" fill="currentColor" stroke="none"/><circle cx="15" cy="10" r="1" fill="currentColor" stroke="none"/></svg></td>
+                                <td class="py-2.5 px-4"><svg viewBox="0 0 24 24" class="w-6 h-6 mx-auto text-[#d4dbdf]" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"/></svg></td>
+                            </tr>
+                            <!-- Row 3: Mark -->
+                            <tr class="divide-x divide-gray-200 hover:bg-gray-50/50">
+                                <td class="py-2.5 px-6 flex items-center gap-3 relative">
+                                    <span class="absolute left-2 w-3 h-3 rounded-full bg-[#56c282] border-2 border-white shadow-sm flex items-center justify-center text-white text-[8px] font-bold">M</span>
+                                    <div class="w-9 h-9 rounded-full bg-[#99aab5] text-white flex items-center justify-center text-sm font-medium">M</div>
+                                    <div class="flex flex-col">
+                                        <span class="text-[#455565]">Mark</span>
+                                        <span class="text-[11px] text-[#8e9ca8]">Sch: 4:15a-7:00a</span>
+                                    </div>
+                                </td>
+                                <td class="py-2.5 px-4"><svg viewBox="0 0 24 24" class="w-6 h-6 mx-auto text-[#56c282]" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><path stroke-linecap="round" d="M8 14s1.5 2 4 2 4-2 4-2"/><circle cx="9" cy="9" r="1" fill="currentColor" stroke="none"/><circle cx="15" cy="9" r="1" fill="currentColor" stroke="none"/></svg></td>
+                                <td class="py-2.5 px-4"><svg viewBox="0 0 24 24" class="w-6 h-6 mx-auto text-[#56c282]" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><path stroke-linecap="round" d="M8 14s1.5 2 4 2 4-2 4-2"/><circle cx="9" cy="9" r="1" fill="currentColor" stroke="none"/><circle cx="15" cy="9" r="1" fill="currentColor" stroke="none"/></svg></td>
+                                <td class="py-2.5 px-4"><svg viewBox="0 0 24 24" class="w-6 h-6 mx-auto text-[#ed5d65]" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><path stroke-linecap="round" d="M8 15s1.5-2 4-2 4 2 4 2"/><circle cx="9" cy="10" r="1" fill="currentColor" stroke="none"/><circle cx="15" cy="10" r="1" fill="currentColor" stroke="none"/></svg></td>
+                                <td class="py-2.5 px-4"><svg viewBox="0 0 24 24" class="w-6 h-6 mx-auto text-[#56c282]" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><path stroke-linecap="round" d="M8 14s1.5 2 4 2 4-2 4-2"/><circle cx="9" cy="9" r="1" fill="currentColor" stroke="none"/><circle cx="15" cy="9" r="1" fill="currentColor" stroke="none"/></svg></td>
+                                <td class="py-2.5 px-4"><svg viewBox="0 0 24 24" class="w-6 h-6 mx-auto text-[#56c282]" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><path stroke-linecap="round" d="M8 14s1.5 2 4 2 4-2 4-2"/><circle cx="9" cy="9" r="1" fill="currentColor" stroke="none"/><circle cx="15" cy="9" r="1" fill="currentColor" stroke="none"/></svg></td>
+                            </tr>
+                            <!-- Row 4: Allan -->
+                            <tr class="divide-x divide-gray-200 hover:bg-gray-50/50">
+                                <td class="py-2.5 px-6 flex items-center gap-3">
+                                    <div class="w-9 h-9 rounded-full bg-[#9514d4] text-white flex items-center justify-center text-sm font-medium">A</div>
+                                    <div class="flex flex-col">
+                                        <span class="text-[#455565]">Allan</span>
+                                        <span class="text-[11px] text-[#8e9ca8]">Sch: 4:30a-11:00a</span>
+                                    </div>
+                                </td>
+                                <td class="py-2.5 px-4"><svg viewBox="0 0 24 24" class="w-6 h-6 mx-auto text-[#f6b265]" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><line x1="8" y1="14" x2="16" y2="14" stroke-linecap="round"/><circle cx="9" cy="9" r="1" fill="currentColor" stroke="none"/><circle cx="15" cy="9" r="1" fill="currentColor" stroke="none"/></svg></td>
+                                <td class="py-2.5 px-4"><svg viewBox="0 0 24 24" class="w-6 h-6 mx-auto text-[#56c282]" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><path stroke-linecap="round" d="M8 14s1.5 2 4 2 4-2 4-2"/><circle cx="9" cy="9" r="1" fill="currentColor" stroke="none"/><circle cx="15" cy="9" r="1" fill="currentColor" stroke="none"/></svg></td>
+                                <td class="py-2.5 px-4"><svg viewBox="0 0 24 24" class="w-6 h-6 mx-auto text-[#d4dbdf]" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"/></svg></td>
+                                <td class="py-2.5 px-4"><svg viewBox="0 0 24 24" class="w-6 h-6 mx-auto text-[#56c282]" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><path stroke-linecap="round" d="M8 14s1.5 2 4 2 4-2 4-2"/><circle cx="9" cy="9" r="1" fill="currentColor" stroke="none"/><circle cx="15" cy="9" r="1" fill="currentColor" stroke="none"/></svg></td>
+                                <td class="py-2.5 px-4"><svg viewBox="0 0 24 24" class="w-6 h-6 mx-auto text-[#56c282]" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><path stroke-linecap="round" d="M8 14s1.5 2 4 2 4-2 4-2"/><circle cx="9" cy="9" r="1" fill="currentColor" stroke="none"/><circle cx="15" cy="9" r="1" fill="currentColor" stroke="none"/></svg></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Dashboard Footer -->
+            <div class="h-10 bg-[#3a4655] border-t border-gray-700 flex items-center justify-between px-6 text-white text-[12px] font-medium shrink-0">
+                <div class="flex items-center gap-2 text-[#3ebd73]">
+                    <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M12 21c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm-4.6-4.6c-.4-.4-.4-1 0-1.4 2.5-2.5 6.7-2.5 9.2 0 .4.4.4 1 0 1.4-.4.4-1 .4-1.4 0-1.7-1.7-4.6-1.7-6.3 0-.4.4-1.1.4-1.5 0zm-3.2-3.2c-.4-.4-.4-1 0-1.4 4.3-4.3 11.2-4.3 15.5 0 .4.4.4 1 0 1.4-.4.4-1 .4-1.4 0-3.5-3.5-9.2-3.5-12.7 0-.4.4-1 .4-1.4 0zm-3.1-3.1c-.4-.4-.4-1 0-1.4 6-6 15.7-6 21.7 0 .4.4.4 1 0 1.4-.4.4-1 .4-1.4 0-5.2-5.2-13.7-5.2-18.9 0-.4.3-1 .3-1.4 0z"/></svg>
+                </div>
+                <div class="flex items-center gap-4">
+                    <span id="dash-last-updated" class="text-gray-300">Last Updated on Wed, Feb 28, 2024 at 4:43a</span>
+                    <div class="flex items-center gap-2 text-[#5eb3e8]">
+                        <div class="bg-[#2c3743] p-1 rounded-full cursor-pointer"><svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M11 17h2v-6h-2v6zm1-15C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8zM11 9h2V7h-2v2z"/></svg></div>
+                        <div class="bg-[#2c3743] p-1 rounded-full cursor-pointer"><svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M17.65 6.35C16.2 4.9 14.21 4 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08c-.82 2.33-3.04 4-5.65 4-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/></svg></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ========================================== -->
+        <!-- SCREEN 2: PIN VERIFICATION                 -->
+        <!-- ========================================== -->
+        <div id="screen-pin" class="hidden flex-col h-full w-full absolute inset-0 bg-white z-20">
+            <!-- Header -->
+            <div class="flex items-center justify-between px-6 py-4 bg-white border-b border-gray-100 shrink-0">
+                <div class="flex items-center gap-3">
+                    <svg class="w-10 h-10 rounded-[8px] shadow-sm" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+                        <rect width="100" height="100" fill="#205081" />
+                        <circle cx="62" cy="48" r="26" fill="none" stroke="#FFFFFF" stroke-width="8" />
+                        <path d="M 62 30 L 62 48 L 74 58" fill="none" stroke="#FFFFFF" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" />
+                        <circle cx="38" cy="40" r="18" fill="#FFFFFF" />
+                        <path d="M 10 92 L 10 80 C 10 65, 22 58, 38 58 C 54 58, 66 65, 66 80 L 66 92 Z" fill="#FFFFFF" />
+                        <polygon points="24,58 52,58 38,82" fill="#205081" />
+                        <polygon points="35,66 41,66 43,80 38,84 33,80" fill="#FFFFFF" />
+                    </svg>
+                    <div class="flex flex-col">
+                        <h1 class="text-xl font-bold text-[#1f4a76] tracking-tight flex items-baseline leading-none">
+                            ZIP<span class="text-[#00b2e3] font-normal text-lg ml-[1px]">clock®</span>
+                        </h1>
+                        <p class="text-[9px] text-gray-500 font-medium uppercase tracking-wider mt-0.5">Control it all in minutes</p>
+                    </div>
+                </div>
+                <button id="btn-back-to-dash-pin" class="bg-[#f15b65] text-white px-7 py-2 rounded-full font-medium text-sm tracking-wide shadow-sm hover:bg-[#db4f58] transition-colors focus:outline-none">
+                    Back
+                </button>
+            </div>
+
+            <!-- PIN Pad Content Area -->
+            <div class="flex-1 flex flex-col items-center justify-center pb-8 overflow-y-auto">
+                <div class="mb-4 text-[#3b82f6]">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="65" height="65" viewBox="0 0 24 24" fill="none" stroke="#5cb8e4" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                        <rect x="5" y="3" width="14" height="14" rx="2" stroke-dasharray="4 4"></rect>
+                        <circle cx="9" cy="7" r="1" fill="#5cb8e4"></circle>
+                        <circle cx="12" cy="7" r="1" fill="#5cb8e4"></circle>
+                        <circle cx="15" cy="7" r="1" fill="#5cb8e4"></circle>
+                        <circle cx="9" cy="10" r="1" fill="#5cb8e4"></circle>
+                        <circle cx="12" cy="10" r="1" fill="#5cb8e4"></circle>
+                        <circle cx="15" cy="10" r="1" fill="#5cb8e4"></circle>
+                        <path d="M13 14v4a2 2 0 0 1-2 2h-1a3 3 0 0 1-3-3v-6" fill="white" stroke="#5cb8e4" stroke-width="1.5"></path>
+                        <path d="M13 14l3.5 1a2 2 0 0 1 1.5 2v1a3 3 0 0 1-3 3h-2" fill="white" stroke="#5cb8e4" stroke-width="1.5"></path>
+                        <path d="M11 11v-3.5a1.5 1.5 0 0 1 3 0V14" fill="white" stroke="#5cb8e4" stroke-width="1.5"></path>
+                    </svg>
+                </div>
+
+                <h2 class="text-gray-600 font-medium mb-4 text-[15px] tracking-wide">Login to ZIP Clock</h2>
+
+                <!-- Input Pin display field -->
+                <div class="w-[260px] mb-4">
+                    <input type="password" id="pin-input" readonly placeholder="PIN" class="w-full text-center text-xl tracking-[0.5em] text-gray-800 border border-gray-300 rounded-lg py-2.5 bg-white focus:outline-none shadow-sm" />
+                </div>
+
+                <!-- Keypad container -->
+                <div class="grid grid-cols-3 gap-2 w-[260px] mb-5">
+                    <button class="numpad-btn bg-[#f5f7f9] text-[#1f4a76] py-3.5 rounded-lg text-xl font-medium shadow-[0_1px_2px_rgba(0,0,0,0.03)] border border-gray-100">1</button>
+                    <button class="numpad-btn bg-[#f5f7f9] text-[#1f4a76] py-3.5 rounded-lg text-xl font-medium shadow-[0_1px_2px_rgba(0,0,0,0.03)] border border-gray-100">2</button>
+                    <button class="numpad-btn bg-[#f5f7f9] text-[#1f4a76] py-3.5 rounded-lg text-xl font-medium shadow-[0_1px_2px_rgba(0,0,0,0.03)] border border-gray-100">3</button>
+                    
+                    <button class="numpad-btn bg-[#f5f7f9] text-[#1f4a76] py-3.5 rounded-lg text-xl font-medium shadow-[0_1px_2px_rgba(0,0,0,0.03)] border border-gray-100">4</button>
+                    <button class="numpad-btn bg-[#f5f7f9] text-[#1f4a76] py-3.5 rounded-lg text-xl font-medium shadow-[0_1px_2px_rgba(0,0,0,0.03)] border border-gray-100">5</button>
+                    <button class="numpad-btn bg-[#f5f7f9] text-[#1f4a76] py-3.5 rounded-lg text-xl font-medium shadow-[0_1px_2px_rgba(0,0,0,0.03)] border border-gray-100">6</button>
+                    
+                    <button class="numpad-btn bg-[#f5f7f9] text-[#1f4a76] py-3.5 rounded-lg text-xl font-medium shadow-[0_1px_2px_rgba(0,0,0,0.03)] border border-gray-100">7</button>
+                    <button class="numpad-btn bg-[#f5f7f9] text-[#1f4a76] py-3.5 rounded-lg text-xl font-medium shadow-[0_1px_2px_rgba(0,0,0,0.03)] border border-gray-100">8</button>
+                    <button class="numpad-btn bg-[#f5f7f9] text-[#1f4a76] py-3.5 rounded-lg text-xl font-medium shadow-[0_1px_2px_rgba(0,0,0,0.03)] border border-gray-100">9</button>
+                    
+                    <!-- Bottom row buttons -->
+                    <button class="numpad-action text-[#3b82f6] py-3.5 rounded-lg text-[15px] font-medium bg-[#f5f7f9] shadow-[0_1px_2px_rgba(0,0,0,0.03)] border border-gray-100" data-action="clear">Clear</button>
+                    <button class="numpad-btn bg-[#f5f7f9] text-[#1f4a76] py-3.5 rounded-lg text-xl font-medium shadow-[0_1px_2px_rgba(0,0,0,0.03)] border border-gray-100">0</button>
+                    <button class="numpad-action text-[#f15b65] py-3.5 rounded-lg text-xl font-bold flex items-center justify-center bg-[#f5f7f9] shadow-[0_1px_2px_rgba(0,0,0,0.03)] border border-gray-100" data-action="backspace">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 4H8l-7 8 7 8h13a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2z"></path><line x1="18" y1="9" x2="12" y2="15"></line><line x1="12" y1="9" x2="18" y2="15"></line></svg>
+                    </button>
+                </div>
+
+                <!-- Log In Button -->
+                <button id="btn-login" class="w-[260px] bg-[#10d282] text-white py-3 rounded-full text-[16px] font-bold shadow-md hover:bg-[#0eb871] transition-all tracking-wide focus:outline-none">
+                    Log In
+                </button>
+            </div>
+            
+            <!-- Bottom system navigation strip (decorative) -->
+            <div class="h-10 border-t border-gray-100 flex items-center justify-center gap-14 text-gray-300 shrink-0 bg-gray-50/50">
+                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>
+                <div class="w-8 h-3 rounded-full border-2 border-gray-300"></div>
+                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="15 18 9 12 15 6"></polyline></svg>
+            </div>
+        </div>
+
+        <!-- ========================================== -->
+        <!-- SCREEN 3: USER CONSENT / ROLE SELECTION    -->
+        <!-- ========================================== -->
+        <div id="screen-user-consent" class="hidden flex-col h-full w-full absolute inset-0 bg-[#eaeaeb] z-20">
+            <!-- Header -->
+            <div class="flex items-center justify-between px-6 py-4 bg-white border-b border-gray-300 shrink-0">
+                <div class="flex items-center gap-3">
+                    <svg class="w-10 h-10 rounded-[8px] shadow-sm" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+                        <rect width="100" height="100" fill="#205081" />
+                        <circle cx="62" cy="48" r="26" fill="none" stroke="#FFFFFF" stroke-width="8" />
+                        <path d="M 62 30 L 62 48 L 74 58" fill="none" stroke="#FFFFFF" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" />
+                        <circle cx="38" cy="40" r="18" fill="#FFFFFF" />
+                        <path d="M 10 92 L 10 80 C 10 65, 22 58, 38 58 C 54 58, 66 65, 66 80 L 66 92 Z" fill="#FFFFFF" />
+                        <polygon points="24,58 52,58 38,82" fill="#205081" />
+                        <polygon points="35,66 41,66 43,80 38,84 33,80" fill="#FFFFFF" />
+                    </svg>
+                    <div class="flex flex-col">
+                        <h1 class="text-xl font-bold text-[#1f4a76] tracking-tight flex items-baseline leading-none">
+                            ZIP<span class="text-[#00b2e3] font-normal text-lg ml-[1px]">clock®</span>
+                        </h1>
+                        <p class="text-[9px] text-gray-500 font-medium uppercase tracking-wider mt-0.5">Control it all in minutes</p>
+                    </div>
+                </div>
+                <button id="btn-back-to-dash-consent" class="bg-[#f15b65] text-white px-7 py-2 rounded-full font-medium text-sm tracking-wide shadow-sm hover:bg-[#db4f58] transition-colors focus:outline-none">
+                    Back
+                </button>
+            </div>
+
+            <!-- NEW YELLOW: Sign Waiver Banner on Job Code Screen (Alexander) -->
+            <div id="consent-sign-banner" class="bg-[#fdf8e9] border-b border-[#f2e7c4] px-8 py-3 flex items-center justify-between gap-4 shrink-0 shadow-sm hidden">
+                <div class="flex items-center gap-4">
+                    <div class="w-6 h-6 rounded-full border-[3px] border-[#d3b668] flex items-center justify-center shrink-0"></div>
+                    <div class="flex flex-col">
+                        <span class="text-[#324558] font-bold text-[14px]">No meal waiver on file for this shift</span>
+                        <span class="text-[#a0aab5] text-[12px] italic font-medium">Sin exención de comida para este turno</span>
+                    </div>
+                </div>
+                <button id="btn-consent-sign-trigger" class="bg-[#3cb464] text-white px-6 py-2 rounded-full text-[13px] font-bold shadow-sm hover:bg-[#329853] transition-colors focus:outline-none tracking-wide">
+                    Sign Meal Waiver
+                </button>
+            </div>
+
+            <!-- Content Area Split -->
+            <div class="flex-1 flex flex-col md:flex-row overflow-y-auto">
+                <!-- Left Column - Profile Avatar -->
+                <div class="w-full md:w-1/2 flex flex-col items-center justify-center border-b md:border-b-0 md:border-r border-gray-300 pb-8 md:pb-0 md:pr-4 bg-[#ffffff]">
+                    <div id="consent-avatar-container">
+                        <!-- Dynamic Avatar Injected Here -->
+                    </div>
+                    <h2 id="consent-name-display" class="text-2xl font-bold text-[#5a6570] mb-6">User</h2>
+                    <div class="flex gap-4">
+                        <div class="bg-white p-3.5 rounded-xl shadow-sm border border-gray-200 w-32 flex flex-col items-center justify-center gap-2 cursor-pointer transition-colors hover:bg-gray-50">
+                            <svg class="w-6 h-6 text-[#1f4a76]" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="4" rx="2" ry="2"></rect><line x1="16" x2="16" y1="2" y2="6"></line><line x1="8" x2="8" y1="2" y2="6"></line><line x1="3" x2="21" y1="10" y2="10"></line></svg>
+                            <span class="text-[12px] font-bold text-[#1f4a76] text-center">My Schedule</span>
+                        </div>
+                        <div class="bg-white p-3.5 rounded-xl shadow-sm border border-gray-200 w-32 flex flex-col items-center justify-center gap-2 cursor-pointer transition-colors hover:bg-gray-50">
+                            <svg class="w-6 h-6 text-[#1f4a76]" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+                            <span class="text-[12px] font-bold text-[#1f4a76] text-center">My Punches</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Right Column - Clock In Job Code Roles -->
+                <div class="w-full md:w-1/2 flex flex-col items-center justify-center pt-6 md:pt-0 bg-[#eaeaeb]">
+                    <h2 class="text-xl font-bold text-[#7a8693] mb-8">Clock in as</h2>
+                    
+                    <div id="consent-job-codes" class="flex flex-wrap justify-center gap-6">
+                        <!-- Dynamic Job Codes Injected Here -->
+                    </div>
+
+                    <div id="consent-shift-info" class="hidden flex-col gap-2.5 text-[13px] text-[#5b6771] font-medium mt-10 w-full max-w-[320px]">
+                        <!-- Dynamic Shift Details for Alexander Injected Here -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- BILINGUAL CONSENT MODAL OVERLAY (FOR ANDREW) -->
+            <div id="consent-modal-container" class="absolute inset-0 z-50 hidden flex-col items-center justify-center p-4">
+                <div class="absolute inset-0 bg-[#333333]/80 backdrop-blur-[1px] z-40 transition-opacity"></div>
+                <div class="bg-white rounded-xl shadow-2xl max-w-[560px] w-full relative z-50 overflow-hidden transform transition-transform scale-95 opacity-0 duration-200 ease-out" id="consent-modal-content">
+                    
+                    <div class="border-b border-gray-100 px-6 py-4 bg-[#f8f9fa] flex flex-col items-center justify-center relative">
+                        <h2 class="text-[17px] font-bold text-[#627282] leading-tight">Consent Confirmation</h2>
+                        <h3 class="text-[13px] font-medium text-[#419688] italic leading-tight mt-1">Confirmación de Consentimiento</h3>
+                    </div>
+
+                    <div class="px-10 py-8 text-center flex flex-col gap-3.5">
+                        <p class="text-[#627282] text-[15px] font-medium leading-relaxed">
+                            Meal Break Waiver is enabled. Would you like to waive your unpaid meal break?
+                        </p>
+                        <p class="text-[#419688] text-[14px] italic font-medium leading-relaxed">
+                            La exención del descanso para comer está activada. ¿Desea renunciar a su descanso no remunerado para comer?
+                        </p>
+                    </div>
+
+                    <div class="flex items-center justify-center px-10 pb-6 bg-white gap-6 border-t border-gray-100 pt-6">
+                        <button id="btn-consent-decline" class="text-white bg-red-500 hover:bg-red-600 font-medium px-10 py-2 rounded-full transition-all text-[14px] flex flex-col items-center justify-center leading-tight focus:outline-none h-[50px]">
+                            <span>Decline</span>
+                            <span class="text-[11px] italic font-normal mt-0.5">Rechazar</span>
+                        </button>
+                        <button id="btn-consent-accept" class="bg-[#5cd494] hover:bg-[#4bc383] text-white font-medium px-10 py-2 rounded-full shadow-sm transition-all text-[14px] flex flex-col items-center justify-center leading-tight focus:outline-none h-[50px]">
+                            <span>Accept</span>
+                            <span class="text-[11px] italic font-normal mt-0.5">Aceptar</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ========================================== -->
+        <!-- SCREEN 4: USER DETAIL (CLOCKED IN)         -->
+        <!-- ========================================== -->
+        <div id="screen-user-detail" class="hidden flex-col h-full w-full absolute inset-0 bg-white z-20">
+            <!-- Header -->
+            <div class="flex items-center justify-between px-6 py-4 bg-white border-b border-gray-100 shrink-0">
+                <div class="flex items-center gap-3">
+                    <svg class="w-10 h-10 rounded-[8px] shadow-sm" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+                        <rect width="100" height="100" fill="#205081" />
+                        <circle cx="62" cy="48" r="26" fill="none" stroke="#FFFFFF" stroke-width="8" />
+                        <path d="M 62 30 L 62 48 L 74 58" fill="none" stroke="#FFFFFF" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" />
+                        <circle cx="38" cy="40" r="18" fill="#FFFFFF" />
+                        <path d="M 10 92 L 10 80 C 10 65, 22 58, 38 58 C 54 58, 66 65, 66 80 L 66 92 Z" fill="#FFFFFF" />
+                        <polygon points="24,58 52,58 38,82" fill="#205081" />
+                        <polygon points="35,66 41,66 43,80 38,84 33,80" fill="#FFFFFF" />
+                    </svg>
+                    <div class="flex flex-col">
+                        <h1 class="text-xl font-bold text-[#1f4a76] tracking-tight flex items-baseline leading-none">
+                            ZIP<span class="text-[#00b2e3] font-normal text-lg ml-[1px]">clock®</span>
+                        </h1>
+                        <p class="text-[9px] text-gray-500 font-medium uppercase tracking-wider mt-0.5">Control it all in minutes</p>
+                    </div>
+                </div>
+                <button id="btn-back-to-dash-detail" class="bg-[#f15b65] text-white px-7 py-2 rounded-full font-medium text-sm tracking-wide shadow-sm hover:bg-[#db4f58] transition-colors focus:outline-none">
+                    Back
+                </button>
+            </div>
+
+            <!-- GREEN: Active Waiver Banner / Ribbon (Addy / Andrew Accepted) -->
+            <div id="revoke-banner" class="bg-[#f4faf6] border-b border-[#e1efeb] px-8 py-3 flex items-center justify-between gap-4 shrink-0 shadow-sm hidden">
+                <div class="flex items-center gap-4">
+                    <div class="w-6 h-6 rounded-full bg-[#53c98a] flex items-center justify-center shrink-0">
+                        <svg class="w-4 h-4 text-white font-bold" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                    </div>
+                    <div class="flex flex-col">
+                        <span class="text-[#324558] font-bold text-[14px]">Meal waiver on file for this shift</span>
+                        <span class="text-[#419688] text-[12px] italic font-medium">Exención de comida registrada para este turno</span>
+                    </div>
+                </div>
+                <button id="btn-revoke-trigger" class="bg-[#f25b65] text-white px-6 py-2 rounded-full text-[13px] font-bold shadow-sm hover:bg-[#d94e57] transition-colors focus:outline-none tracking-wide">
+                    Revoke Waiver
+                </button>
+            </div>
+
+            <!-- Clocked-in Workspace Area Split -->
+            <div class="flex-1 flex flex-col md:flex-row bg-[#ffffff] overflow-y-auto">
+                <!-- Left Side - Profile -->
+                <div class="w-full md:w-1/2 flex flex-col items-center justify-center border-b md:border-b-0 md:border-r border-gray-100 pb-6 md:pb-0 md:pr-4 bg-[#ffffff]">
+                    <div id="detail-avatar-container">
+                        <!-- Dynamic Avatar Injected Here -->
+                    </div>
+                    <h2 id="detail-name-display" class="text-[26px] font-medium text-[#5a6570] mb-8">User</h2>
+                    <div class="flex gap-4">
+                        <div class="bg-white p-3.5 rounded-xl shadow-sm border border-gray-200 w-32 flex flex-col items-center justify-center gap-2 cursor-pointer transition-all hover:bg-gray-50">
+                            <svg class="w-6 h-6 text-[#1f4a76]" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="4" rx="2" ry="2"></rect><line x1="16" x2="16" y1="2" y2="6"></line><line x1="8" x2="8" y1="2" y2="6"></line><line x1="3" x2="21" y1="10" y2="10"></line></svg>
+                            <span class="text-[12px] font-bold text-[#1f4a76]">My Schedule</span>
+                        </div>
+                        <div class="bg-white p-3.5 rounded-xl shadow-sm border border-gray-200 w-32 flex flex-col items-center justify-center gap-2 cursor-pointer transition-all hover:bg-gray-50">
+                            <svg class="w-6 h-6 text-[#1f4a76]" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+                            <span class="text-[12px] font-bold text-[#1f4a76]">My Punches</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Right Side - Actions & Details -->
+                <div class="w-full md:w-1/2 flex flex-col items-center justify-center pt-6 md:pt-0 pl-0 md:pl-10 bg-[#f5f6f8]">
+                    
+                    <!-- Role Circle / Clock Out Button Dynamic Display -->
+                    <div id="detail-action-circle" class="mb-8">
+                        <!-- Injected via JS (Green Circle or Red Clock Out) -->
+                    </div>
+
+                    <!-- Shift details -->
+                    <div class="w-full max-w-[320px] flex flex-col gap-2.5 text-[13px] text-[#5b6771] font-medium mb-8">
+                        <div class="flex gap-1.5" id="detail-job-code-row">
+                            <span class="font-bold w-[110px] shrink-0">Job Code :</span>
+                            <span id="txt-selected-role">...</span>
+                        </div>
+                        <div id="detail-shift-info" class="flex flex-col gap-2.5">
+                            <!-- Dynamic Shift Details Injected Here -->
+                        </div>
+                    </div>
+
+                    <!-- Break buttons (Only show for active shifts) -->
+                    <div id="detail-break-buttons" class="flex gap-4">
+                        <button class="bg-[#61c88b] text-white px-6 py-2.5 rounded-full font-bold shadow-sm text-sm hover:bg-[#52b17a] transition-all">
+                            Start Rest Break
+                        </button>
+                        <button class="bg-[#61c88b] text-white px-6 py-2.5 rounded-full font-bold shadow-sm text-sm hover:bg-[#52b17a] transition-all">
+                            Start Meal Break
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+        </div> <!-- Closing screen-user-detail early to extract Modals -->
+
+        <!-- ========================================== -->
+        <!-- MODALS (ROOT LEVEL ACCESSIBLE FROM ANY SCREEN) -->
+        <!-- ========================================== -->
+
+        <!-- BILINGUAL REVOKE WAIVER MODAL OVERLAY -->
+        <div id="revoke-modal-container" class="absolute inset-0 z-50 hidden flex-col items-center justify-center p-4">
+            <div class="absolute inset-0 bg-[#333333]/80 backdrop-blur-[1px] z-40 transition-opacity"></div>
+            <div class="bg-white rounded-3xl shadow-2xl max-w-[500px] w-full relative z-50 overflow-hidden transform transition-transform scale-95 opacity-0 duration-200 ease-out" id="revoke-modal-content">
+                
+                <div class="px-10 py-10 flex flex-col items-center text-center">
+                    <div class="w-14 h-14 rounded-full bg-[#fdf2e8] flex items-center justify-center mb-5 shadow-sm text-[#f6b265] font-extrabold text-2xl">
+                        !
+                    </div>
+                    
+                    <h2 class="text-[20px] font-extrabold text-[#324558] mb-0 flex flex-col items-center gap-1.5 leading-tight">
+                        <span>Revoke meal waiver?</span> 
+                        <span class="text-[#419688] font-medium italic text-[16px]">¿Revocar la exención?</span>
+                    </h2>
+
+                    <div class="flex flex-col items-center mb-5 mt-4">
+                        <p class="text-[#627282] text-[14px] leading-relaxed mb-1">This shift has a signed meal waiver on record. Revoking removes it.</p>
+                        <p class="text-[#419688] text-[13px] italic font-medium leading-relaxed">Este turno tiene una exención firmada registrada. Revocarla la elimina.</p>
+                    </div>
+
+                    <div class="text-[#108c8b] font-bold text-[14px] mb-8 flex flex-col items-center leading-tight">
+                        <span>Takes effect the next business day.</span>
+                        <span class="italic font-medium text-[#419688] mt-1.5">Efectivo el próximo día hábil.</span>
+                    </div>
+
+                    <div class="flex flex-col sm:flex-row items-center justify-center w-full gap-4 px-2 mt-2">
+                        <button id="btn-cancel-revoke" class="w-full sm:w-1/2 bg-red-500 hover:bg-red-600 text-white py-2 rounded-full font-bold shadow-sm transition-all text-[14px] flex flex-col items-center justify-center leading-tight focus:outline-none h-[52px]">
+                            <span>Cancel</span>
+                            <span class="text-[12px] italic font-normal mt-0.5">Cancelar</span>
+                        </button>
+                        <button id="btn-confirm-revoke" class="w-full sm:w-1/2 bg-[#f25b65] hover:bg-[#d94e57] text-white py-2 rounded-full font-bold shadow-sm transition-all text-[14px] flex flex-col items-center justify-center leading-tight focus:outline-none h-[52px]">
+                            <span>Confirm revoke</span>
+                            <span class="text-[12px] italic font-normal mt-0.5">Confirmar revocación</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- BILINGUAL SIGN WAIVER MODAL OVERLAY -->
+        <div id="sign-modal-container" class="absolute inset-0 z-50 hidden flex-col items-center justify-center p-4">
+            <div class="absolute inset-0 bg-[#333333]/80 backdrop-blur-[1px] z-40 transition-opacity"></div>
+            <div class="bg-white rounded-3xl shadow-2xl max-w-[500px] w-full relative z-50 overflow-hidden transform transition-transform scale-95 opacity-0 duration-200 ease-out" id="sign-modal-content">
+                
+                <div class="px-10 py-10 flex flex-col items-center text-center">
+                    <div class="w-14 h-14 rounded-full bg-[#f0f8f3] border border-[#e2f1e8] flex items-center justify-center mb-5 shadow-sm text-[#46bd75]">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                    </div>
+                    
+                    <h2 class="text-[20px] font-bold text-[#324558] mb-0 flex flex-col items-center gap-1.5 leading-tight">
+                        <span>Sign meal waiver?</span> 
+                        <span class="text-[#419688] font-medium italic text-[16px]">¿Firmar la exención?</span>
+                    </h2>
+
+                    <div class="flex flex-col items-center mb-6 mt-5 gap-1.5">
+                        <p class="text-[#627282] text-[14.5px] leading-relaxed">I voluntarily waive my meal break. This applies to today and all future shifts.</p>
+                        <p class="text-[#419688] text-[13.5px] italic font-medium leading-relaxed">Renuncio voluntariamente a mi descanso para comer. Aplica a hoy y a todos los turnos futuros.</p>
+                    </div>
+
+                    <div class="text-[#108c8b] font-bold text-[13px] mb-8 flex flex-col items-center leading-tight">
+                        <span>Recorded with a timestamp.</span>
+                        <span class="italic font-medium mt-1.5">Registrado con fecha y hora.</span>
+                    </div>
+
+                    <div class="flex flex-col sm:flex-row items-center justify-center w-full gap-4 px-2 mt-1">
+                        <button id="btn-cancel-sign" class="w-full sm:w-[45%] bg-red-500 hover:bg-red-600 text-white py-2 rounded-full font-bold shadow-sm transition-all text-[14px] flex flex-col items-center justify-center leading-tight focus:outline-none h-[52px]">
+                            <span>Cancel</span>
+                            <span class="text-[12px] italic font-normal mt-0.5">Cancelar</span>
+                        </button>
+                        <button id="btn-confirm-sign" class="w-full sm:w-[55%] bg-[#3cb464] hover:bg-[#329853] text-white py-2 rounded-full font-bold shadow-sm transition-all text-[14px] flex flex-col items-center justify-center leading-tight focus:outline-none h-[52px]">
+                            <span>Sign & consent</span>
+                            <span class="text-[12px] italic font-normal mt-0.5">Firmar y consentir</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ========================================== -->
+        <!-- SCREEN 5: NOTIFICATION MODAL (NEW)         -->
+        <!-- ========================================== -->
+        <div id="notification-modal-container" class="absolute inset-0 z-[60] hidden flex-col items-center justify-center p-4">
+            <div class="absolute inset-0 bg-[#333333]/80 backdrop-blur-[1px] z-40 transition-opacity"></div>
+            <div class="bg-white rounded-3xl shadow-2xl max-w-[450px] w-full relative z-50 overflow-hidden transform transition-transform scale-95 opacity-0 duration-200 ease-out p-8 text-center" id="notification-modal-content">
+                <div class="w-14 h-14 rounded-full bg-green-100 mx-auto flex items-center justify-center mb-5 text-green-600">
+                    <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                </div>
+                <h2 class="text-[22px] font-bold text-[#324558] mb-4 leading-tight flex flex-col items-center gap-1">
+                    <span id="notification-title-en">Status Updated</span>
+                    <span id="notification-title-es" class="text-[#419688] font-medium italic text-[16px]">Estado actualizado</span>
+                </h2>
+                <div class="mb-8 flex flex-col items-center gap-1.5">
+                    <p class="text-[#627282] text-[14.5px] leading-relaxed">Store manager and Administration have been notified to process your request.</p>
+                    <p class="text-[#419688] text-[13px] italic font-medium leading-relaxed">El gerente de la tienda y la administración han sido notificados para procesar su solicitud.</p>
+                </div>
+                <button id="btn-notification-ok" class="bg-[#3cb464] hover:bg-[#329853] text-white w-full py-2.5 rounded-full font-bold shadow-sm transition-all text-[15px] focus:outline-none tracking-wide flex flex-col items-center justify-center leading-tight h-[52px]">
+                    <span>OK</span>
+                    <span class="text-[12px] italic font-normal mt-0.5">Aceptar</span>
+                </button>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            // DOM Elements
+            const screenDashboard = document.getElementById('screen-dashboard');
+            const screenPin = document.getElementById('screen-pin');
+            const screenUserConsent = document.getElementById('screen-user-consent');
+            const screenUserDetail = document.getElementById('screen-user-detail');
+
+            const pinInput = document.getElementById('pin-input');
+            const consentAvatarContainer = document.getElementById('consent-avatar-container');
+            const consentNameDisplay = document.getElementById('consent-name-display');
+            const consentJobCodes = document.getElementById('consent-job-codes');
+            const consentShiftInfo = document.getElementById('consent-shift-info');
+            
+            const detailAvatarContainer = document.getElementById('detail-avatar-container');
+            const detailNameDisplay = document.getElementById('detail-name-display');
+            const txtSelectedRole = document.getElementById('txt-selected-role');
+            const detailShiftInfo = document.getElementById('detail-shift-info');
+            const detailActionCircle = document.getElementById('detail-action-circle');
+            const detailJobCodeRow = document.getElementById('detail-job-code-row');
+            const detailBreakButtons = document.getElementById('detail-break-buttons');
+
+            // Modals & Banners
+            const consentModalContainer = document.getElementById('consent-modal-container');
+            const consentModalContent = document.getElementById('consent-modal-content');
+            
+            const revokeModalContainer = document.getElementById('revoke-modal-container');
+            const revokeModalContent = document.getElementById('revoke-modal-content');
+            const revokeBanner = document.getElementById('revoke-banner');
+
+            // NEW BANNER NOW LOCATED IN CONSENT SCREEN
+            const consentSignBanner = document.getElementById('consent-sign-banner');
+
+            const signModalContainer = document.getElementById('sign-modal-container');
+            const signModalContent = document.getElementById('sign-modal-content');
+            const signBanner = document.getElementById('sign-banner');
+
+            // Notification Modal Elements
+            const notificationModalContainer = document.getElementById('notification-modal-container');
+            const notificationModalContent = document.getElementById('notification-modal-content');
+            const notificationTitleEn = document.getElementById('notification-title-en');
+            const notificationTitleEs = document.getElementById('notification-title-es');
+
+            // User Data Models
+            const users = {
+                'addy': {
+                    pin: '1111', 
+                    name: 'Addy', 
+                    avatarHtml: `<div class="w-48 h-48 rounded-full bg-[#cb9e3f] flex items-center justify-center mb-5 text-white font-medium text-[90px] shadow-inner">A</div>`,
+                    jobCodes: ['Cashier'], 
+                    autoConsentPopup: false, 
+                    waiverSigned: true, 
+                    isClockedIn: true,
+                    shift: { ongoing: 'Wed, Apr 22, 2026, 12:00a-11:00a', rest: 'No Rest Break', meal: 'No Meal Break', position: 'Cashier', start: '5:06a' }
+                },
+                'alexander': {
+                    pin: '1234', 
+                    name: 'Alexander', 
+                    avatarHtml: `<div class="w-48 h-48 rounded-full bg-[#3b4c5c] flex items-center justify-center mb-5 text-white font-medium text-[90px] shadow-inner">A</div>`,
+                    jobCodes: ['chef', 'Manager'], 
+                    autoConsentPopup: false, 
+                    waiverSigned: false, 
+                    isClockedIn: false,
+                    shift: { upcoming: 'Wed, Jan 07, 2026, 8:00a-4:00p', rest: '11:00a-11:30a', meal: '2:00p-3:00p', position: 'Cashier' }
+                },
+                'andrew': {
+                    pin: '0000', 
+                    name: 'Andrew', 
+                    avatarHtml: `<div class="w-48 h-48 rounded-full bg-[#526477] flex items-center justify-center mb-5 text-white font-medium text-[90px] shadow-inner">A</div>`,
+                    jobCodes: ['chef', 'Manager'], 
+                    autoConsentPopup: true, 
+                    waiverSigned: false, 
+                    isClockedIn: false,
+                    shift: { upcoming: 'Wed, Jan 07, 2026, 8:00a-4:00p', rest: '11:00a-11:30a', meal: '2:00p-3:00p', position: 'Cashier' }
+                }
+            };
+
+            let currentUserKey = null;
+
+            // Utility to safely add event listeners without null errors
+            function safeAddListener(id, eventType, callback) {
+                const element = document.getElementById(id);
+                if (element) {
+                    element.addEventListener(eventType, callback);
+                }
+            }
+
+            // Render Job Code Consent Screen
+            function renderConsentScreen(user) {
+                if (consentAvatarContainer) consentAvatarContainer.innerHTML = user.avatarHtml;
+                if (consentNameDisplay) consentNameDisplay.innerText = user.name;
+                
+                if (consentJobCodes) {
+                    consentJobCodes.innerHTML = user.jobCodes.map(code => `
+                        <div class="job-code-btn w-[150px] h-[150px] rounded-full bg-[#62cc71] flex items-center justify-center cursor-pointer shadow-md hover:scale-[1.03] transition-transform text-center border-4 border-transparent hover:border-[#4ab059]" data-role="${code}">
+                            <span class="text-white font-bold text-[15px] leading-snug">${code}</span>
+                        </div>
+                    `).join('');
+                }
+
+                if (consentShiftInfo) {
+                    if (user.shift && user.shift.upcoming) {
+                        consentShiftInfo.innerHTML = `
+                            <div class="flex gap-1.5"><span class="font-bold w-[110px] shrink-0 text-right">Upcoming Shift :</span><span>${user.shift.upcoming}</span></div>
+                            <div class="flex gap-1.5"><span class="font-bold w-[110px] shrink-0 text-right">Rest Break :</span><span>${user.shift.rest}</span></div>
+                            <div class="flex gap-1.5"><span class="font-bold w-[110px] shrink-0 text-right">Meal Break :</span><span>${user.shift.meal}</span></div>
+                            <div class="flex gap-1.5"><span class="font-bold w-[110px] shrink-0 text-right">Position :</span><span>${user.shift.position}</span></div>
+                        `;
+                        consentShiftInfo.classList.remove('hidden');
+                        consentShiftInfo.classList.add('flex');
+                    } else {
+                        consentShiftInfo.classList.add('hidden');
+                        consentShiftInfo.classList.remove('flex');
+                    }
+                }
+
+                // Show yellow sign banner if waiver not signed and not auto-popup
+                if (consentSignBanner) {
+                    if (!user.waiverSigned && !user.autoConsentPopup) {
+                        consentSignBanner.classList.remove('hidden');
+                        consentSignBanner.classList.add('flex');
+                    } else {
+                        consentSignBanner.classList.add('hidden');
+                        consentSignBanner.classList.remove('flex');
+                    }
+                }
+            }
+
+            // Render Detail (Clocked In / Action) Screen
+            function renderUserDetailScreen(user) {
+                if (detailAvatarContainer) detailAvatarContainer.innerHTML = user.avatarHtml;
+                if (detailNameDisplay) detailNameDisplay.innerText = user.name;
+                
+                // Shift details
+                if (detailShiftInfo) {
+                    let html = '';
+                    if (user.shift.ongoing) html += `<div class="flex gap-1.5"><span class="font-bold w-[110px] shrink-0">Ongoing Shift :</span><span>${user.shift.ongoing}</span></div>`;
+                    if (user.shift.upcoming) html += `<div class="flex gap-1.5"><span class="font-bold w-[110px] shrink-0">Upcoming Shift :</span><span>${user.shift.upcoming}</span></div>`;
+                    html += `<div class="flex gap-1.5"><span class="font-bold w-[110px] shrink-0">Rest Break :</span><span>${user.shift.rest}</span></div>`;
+                    html += `<div class="flex gap-1.5"><span class="font-bold w-[110px] shrink-0">Meal Break :</span><span>${user.shift.meal}</span></div>`;
+                    html += `<div class="flex gap-1.5"><span class="font-bold w-[110px] shrink-0">Position :</span><span>${user.shift.position}</span></div>`;
+                    if (user.shift.start) html += `<div class="flex gap-1.5"><span class="font-bold w-[110px] shrink-0">Shift Started at :</span><span>${user.shift.start}</span></div>`;
+                    detailShiftInfo.innerHTML = html;
+                }
+
+                // UI tweaks based on whether they are already clocked in (Addy/Andrew later) or just entering (Alexander)
+                if (user.isClockedIn) {
+                    detailActionCircle.innerHTML = `
+                        <div class="w-[180px] h-[180px] rounded-full bg-[#ef4654] flex items-center justify-center border-[14px] border-[#fdf0f1] shadow-[0_0_15px_rgba(0,0,0,0.05)] cursor-pointer hover:bg-[#d63d4a] transition-colors text-center mx-auto">
+                            <span class="text-white font-bold text-[17px] tracking-wide">Clock Out</span>
+                        </div>
+                    `;
+                    detailJobCodeRow.classList.remove('hidden');
+                    detailBreakButtons.classList.remove('hidden');
+                } else {
+                    detailActionCircle.innerHTML = `
+                        <div class="w-[150px] h-[150px] rounded-full bg-[#62cc71] flex items-center justify-center text-center shadow-md mx-auto">
+                            <span class="text-white font-bold text-[16px]">${txtSelectedRole.innerText || user.jobCodes[0]}</span>
+                        </div>
+                    `;
+                    detailJobCodeRow.classList.add('hidden'); // Hide job code row because it's in the circle
+                    detailBreakButtons.classList.add('hidden'); // Hide break buttons before actually clocking in
+                }
+
+                // Detail screen only handles the green Revoke Banner now
+                if (revokeBanner) {
+                    if (user.waiverSigned) {
+                        revokeBanner.classList.remove('hidden'); revokeBanner.classList.add('flex');
+                    } else {
+                        revokeBanner.classList.remove('flex'); revokeBanner.classList.add('hidden');
+                    }
+                }
+            }
+
+            // Screen Switcher
+            function showScreen(screenToShow) {
+                const allScreens = [screenDashboard, screenPin, screenUserConsent, screenUserDetail];
+                allScreens.forEach(screen => {
+                    if (screen) {
+                        screen.classList.add('hidden');
+                        screen.classList.remove('flex', 'fade-in');
+                    }
+                });
+                if (screenToShow) {
+                    screenToShow.classList.remove('hidden');
+                    screenToShow.classList.add('flex', 'fade-in');
+                }
+            }
+
+            // Reset flow completely
+            function goBackToDashboard() {
+                if (pinInput) pinInput.value = '';
+                // Hard reset states back to their defaults so flow works smoothly for testing
+                users['addy'].waiverSigned = true;
+                users['addy'].isClockedIn = true;
+                users['andrew'].waiverSigned = false;
+                users['andrew'].isClockedIn = false;
+                users['alexander'].waiverSigned = false;
+                users['alexander'].isClockedIn = false;
+                currentUserKey = null;
+                showScreen(screenDashboard);
+            }
+
+            safeAddListener('btn-goto-pin', 'click', () => {
+                if (pinInput) pinInput.value = '';
+                showScreen(screenPin);
+            });
+
+            safeAddListener('btn-back-to-dash-pin', 'click', goBackToDashboard);
+            safeAddListener('btn-back-to-dash-consent', 'click', goBackToDashboard);
+            safeAddListener('btn-back-to-dash-detail', 'click', goBackToDashboard);
+
+            // Numpad events
+            document.querySelectorAll('.numpad-btn').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    if (pinInput && pinInput.value.length < 8) {
+                        pinInput.value += e.currentTarget.innerText.trim();
+                    }
+                });
+            });
+
+            document.querySelectorAll('.numpad-action').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    const action = e.currentTarget.getAttribute('data-action');
+                    if (pinInput) {
+                        if (action === 'clear') pinInput.value = '';
+                        else if (action === 'backspace') pinInput.value = pinInput.value.slice(0, -1);
+                    }
+                });
+            });
+
+            // Log In Logic
+            safeAddListener('btn-login', 'click', () => {
+                const pinVal = pinInput ? pinInput.value : "";
+                
+                // Match the entered PIN exactly to a specific user
+                currentUserKey = Object.keys(users).find(key => users[key].pin === pinVal);
+
+                if (currentUserKey) {
+                    const user = users[currentUserKey];
+
+                    if (user.isClockedIn || user.waiverSigned || currentUserKey === 'addy') {
+                        // Already clocked in or has waiver -> straight to details
+                        if (txtSelectedRole) txtSelectedRole.innerText = user.jobCodes[0];
+                        renderUserDetailScreen(user);
+                        showScreen(screenUserDetail);
+                    } else {
+                        // Needs to select role -> Consent/Role Screen
+                        renderConsentScreen(user);
+                        showScreen(screenUserConsent);
+                    }
+                } else {
+                    // Invalid PIN entered (Not 0000, 1234, or 1111)
+                    if (pinInput) {
+                        pinInput.classList.add('border-red-500', 'text-red-500');
+                        setTimeout(() => pinInput.classList.remove('border-red-500', 'text-red-500'), 400);
+                        pinInput.value = ''; // Clear the input field automatically on error
+                    }
+                }
+            });
+
+            // Role Selection (Delegated Listener)
+            if (consentJobCodes) {
+                consentJobCodes.addEventListener('click', (e) => {
+                    const btn = e.target.closest('.job-code-btn');
+                    if (!btn || !currentUserKey) return;
+                    
+                    const role = btn.getAttribute('data-role');
+                    if (txtSelectedRole) txtSelectedRole.innerText = role;
+
+                    const user = users[currentUserKey];
+
+                    if (user.autoConsentPopup) {
+                        // Andrew - Auto Modal
+                        if (consentModalContainer) {
+                            consentModalContainer.classList.remove('hidden');
+                            consentModalContainer.classList.add('flex');
+                            requestAnimationFrame(() => {
+                                if (consentModalContent) {
+                                    consentModalContent.classList.remove('scale-95', 'opacity-0');
+                                    consentModalContent.classList.add('scale-100', 'opacity-100');
+                                }
+                            });
+                        }
+                    } else {
+                        // Alexander - Job code clicked, Mark as clocked in and go to detail screen
+                        users[currentUserKey].isClockedIn = true;
+                        renderUserDetailScreen(users[currentUserKey]);
+                        showScreen(screenUserDetail);
+                    }
+                });
+            }
+
+            // Show Final Notification Modal
+            function showNotification(titleTextEn, titleTextEs) {
+                if (notificationTitleEn) notificationTitleEn.innerText = titleTextEn;
+                if (notificationTitleEs) notificationTitleEs.innerText = titleTextEs;
+                if (notificationModalContainer) {
+                    notificationModalContainer.classList.remove('hidden');
+                    notificationModalContainer.classList.add('flex');
+                    requestAnimationFrame(() => {
+                        if (notificationModalContent) {
+                            notificationModalContent.classList.remove('scale-95', 'opacity-0');
+                            notificationModalContent.classList.add('scale-100', 'opacity-100');
+                        }
+                    });
+                }
+            }
+
+            // Hide Final Notification Modal
+            safeAddListener('btn-notification-ok', 'click', () => {
+                if (notificationModalContent) {
+                    notificationModalContent.classList.remove('scale-100', 'opacity-100');
+                    notificationModalContent.classList.add('scale-95', 'opacity-0');
+                }
+                setTimeout(() => {
+                    if (notificationModalContainer) {
+                        notificationModalContainer.classList.remove('flex');
+                        notificationModalContainer.classList.add('hidden');
+                    }
+                    
+                    // Stay on Consent screen if we just signed from there.
+                    const consentScreen = document.getElementById('screen-user-consent');
+                    if (consentScreen && !consentScreen.classList.contains('hidden')) {
+                        // User still needs to select Job Code to clock in.
+                        return;
+                    }
+                    
+                    goBackToDashboard(); 
+                }, 200);
+            });
+
+            // ANDREW CONSENT MODAL
+            function closeConsentModal() {
+                if (consentModalContent) {
+                    consentModalContent.classList.remove('scale-100', 'opacity-100');
+                    consentModalContent.classList.add('scale-95', 'opacity-0');
+                }
+                setTimeout(() => {
+                    if (consentModalContainer) {
+                        consentModalContainer.classList.remove('flex');
+                        consentModalContainer.classList.add('hidden');
+                    }
+                }, 200);
+            }
+
+            safeAddListener('btn-consent-decline', 'click', () => {
+                closeConsentModal();
+                users[currentUserKey].waiverSigned = false;
+                users[currentUserKey].isClockedIn = true;
+                renderUserDetailScreen(users[currentUserKey]);
+                showScreen(screenUserDetail);
+            });
+
+            safeAddListener('btn-consent-accept', 'click', () => {
+                closeConsentModal();
+                users[currentUserKey].waiverSigned = true;
+                users[currentUserKey].isClockedIn = true; // Mark as clocked in for next test flow
+                
+                // Bypass notification and go straight to the logged-in detail screen
+                renderUserDetailScreen(users[currentUserKey]);
+                showScreen(screenUserDetail);
+            });
+
+            // ALEXANDER SIGN MODAL
+            safeAddListener('btn-consent-sign-trigger', 'click', () => {
+                if (signModalContainer) {
+                    signModalContainer.classList.remove('hidden');
+                    signModalContainer.classList.add('flex');
+                    requestAnimationFrame(() => {
+                        if (signModalContent) {
+                            signModalContent.classList.remove('scale-95', 'opacity-0');
+                            signModalContent.classList.add('scale-100', 'opacity-100');
+                        }
+                    });
+                }
+            });
+
+            function closeSignModal() {
+                if (signModalContent) {
+                    signModalContent.classList.remove('scale-100', 'opacity-100');
+                    signModalContent.classList.add('scale-95', 'opacity-0');
+                }
+                setTimeout(() => {
+                    if (signModalContainer) {
+                        signModalContainer.classList.remove('flex');
+                        signModalContainer.classList.add('hidden');
+                    }
+                }, 200);
+            }
+
+            safeAddListener('btn-cancel-sign', 'click', closeSignModal);
+
+            safeAddListener('btn-confirm-sign', 'click', () => {
+                closeSignModal();
+                if (currentUserKey) {
+                    users[currentUserKey].waiverSigned = true;
+                    
+                    // Hide the yellow banner dynamically since he's still on the consent screen
+                    if (consentSignBanner) {
+                        consentSignBanner.classList.add('hidden');
+                        consentSignBanner.classList.remove('flex');
+                    }
+                }
+                showNotification("Signed Meal Waiver", "Exención de comida firmada");
+            });
+
+            // ADDY REVOKE MODAL
+            safeAddListener('btn-revoke-trigger', 'click', () => {
+                if (revokeModalContainer) {
+                    revokeModalContainer.classList.remove('hidden');
+                    revokeModalContainer.classList.add('flex');
+                    requestAnimationFrame(() => {
+                        if (revokeModalContent) {
+                            revokeModalContent.classList.remove('scale-95', 'opacity-0');
+                            revokeModalContent.classList.add('scale-100', 'opacity-100');
+                        }
+                    });
+                }
+            });
+
+            function closeRevokeModal() {
+                if (revokeModalContent) {
+                    revokeModalContent.classList.remove('scale-100', 'opacity-100');
+                    revokeModalContent.classList.add('scale-95', 'opacity-0');
+                }
+                setTimeout(() => {
+                    if (revokeModalContainer) {
+                        revokeModalContainer.classList.remove('flex');
+                        revokeModalContainer.classList.add('hidden');
+                    }
+                }, 200);
+            }
+
+            safeAddListener('btn-cancel-revoke', 'click', closeRevokeModal);
+
+            safeAddListener('btn-confirm-revoke', 'click', () => {
+                closeRevokeModal();
+                if (currentUserKey) {
+                    users[currentUserKey].waiverSigned = false;
+                }
+                showNotification("Meal Waiver Revoked", "Exención de comida revocada");
+            });
+
+            // Global Clock Updater
+            function updateClock() {
+                const now = new Date();
+                let hours = now.getHours();
+                let minutes = now.getMinutes();
+                const ampm = hours >= 12 ? 'p' : 'a';
+                
+                hours = hours % 12;
+                hours = hours ? hours : 12; // 0 should be 12
+                minutes = minutes < 10 ? '0' + minutes : minutes;
+                
+                const timeString = hours + ':' + minutes;
+                const timeStringWithAmPm = timeString + ampm;
+                
+                const dateOptions = { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' };
+                const dateString = now.toLocaleDateString('en-US', dateOptions);
+
+                const dashTime = document.getElementById('dash-time');
+                const dashDate = document.getElementById('dash-date');
+                const dashLastUpdated = document.getElementById('dash-last-updated');
+
+                if (dashTime) dashTime.innerText = timeStringWithAmPm;
+                if (dashDate) dashDate.innerText = dateString;
+                if (dashLastUpdated) dashLastUpdated.innerText = `Last Updated on ${dateString} at ${timeStringWithAmPm}`;
+            }
+
+            setInterval(updateClock, 1000);
+            updateClock();
+        });
+    </script>
+</body>
+</html>
